@@ -235,7 +235,14 @@ FPS = 50                       # 送信レート（回/秒）
    - 初回だけ、機体・スポーン地点・パネル・大型スクリーンを体育館に合わせて動かします。再実行しても位置は維持されます。
    - 発射点に簡易的な発射台（`Launcher`、幅 0.75 × 高さ 0.61 × 長さ 1.4 m、当たり判定なし）を作ります。
    - 元の部屋（`Room` / `Stairs` / `Point Light` / `Light Probe Group` / `Reflection Probe`）は削除せず、非アクティブ + `EditorOnly` にします。
-5. シーンを保存してアップロード
+5. メニュー **Tools > OSC Flight > Setup Flight Trail In Open Scene** を実行（任意）
+   - `PlaneBody` の子に `FlightTrail`（Trail Renderer）を作り、機体が直近 5 秒に通った跡を青い線で表示します。全員に見えます。
+   - 秒数・太さ・色は `FlightTrail` の Trail Renderer（`Time` / `Width` / `Color`）で変えられます。再実行しても変えた値は維持されます。
+   - 位置が一瞬で飛ぶと（リセットや再生のやり直しなど）、その間も直線でつながり、5 秒で消えます。
+6. メニュー **Tools > OSC Flight > Setup Gallery Warp In Open Scene** を実行（任意）
+   - 窓側の廊下（2 階、床から 5.1 m）へ移動するワープを左右に作ります。1 階の青い円（`2F`）に乗ると廊下へ、廊下の円（`1F`）に乗ると 1 階へ、乗った人だけが移動します。
+   - 位置は体育館の現在の大きさに合わせた固定値です。体育館の大きさを変えたら、`GalleryWarp` を動かしてください。
+7. シーンを保存してアップロード
 
 ### OSC モニターの見方
 - cluster で `Cube_OSC_Trigger` をクリックすると、PlayerScript が起動してモニターの更新が始まります。

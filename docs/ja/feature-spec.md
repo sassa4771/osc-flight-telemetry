@@ -274,6 +274,8 @@ receive_osc.py  ◀── OSC (UDP) ── OscFlightPlayer.js ◀─ controlValu
 | **Setup Monitor In Open Scene** | `OscMonitor` を生成する（初期位置 `(0, 2.1, -4.2)`。再実行しても位置は維持）。`Cube_OSC_Trigger` / `PlaneBody` / `ControlPanel` のスクリプトを差し替え、`OperatorLabel` を作り、UI 参照（`oscmon.*`）と World Item Reference（`PlaneBody`、`ControlPanel`）を登録する |
 | **Setup Control Panel In Open Scene** | `ControlPanel` をモニターと同じ見た目で作り直し、70 個のボタンをシーン直下の `ControlPanelButtons` に生成して `btn.*` を登録する。位置は維持し、初回だけ表をスポーン地点に向ける（90 度単位）。旧ボタン（`Btn_AIL_*` など）と親（`Aileron` / `Elevator` / `Rudder`）は削除する。パネルを動かしたら再実行する |
 | **Setup Start Button In Open Scene**（任意） | `Cube_OSC_Trigger` の見た目を、台座＋緑の押しボタン（`Cap`）＋前面ラベル（`OSC / PUSH TO RECEIVE`）に置き換え、当たり判定を合わせる。初回だけ前面をスポーン地点に向ける |
+| **Setup Flight Trail In Open Scene**（任意） | `PlaneBody` の子に `FlightTrail`（Trail Renderer）を作り、直近 5 秒の軌跡をワールド内に表示する（全員に見える）。秒数は Trail Renderer の `Time`。再実行しても変えた値は維持 |
+| **Setup Gallery Warp In Open Scene**（任意） | 体育館の窓側の廊下（2 階）と 1 階を行き来するワープ `GalleryWarp` を左右に作る（乗った人だけが移動する）。作り直すときは `GalleryWarp` を削除してから実行する |
 
 - ボタンを `ControlPanel` の子にしないのは、cluster では Item の中に Item を入れられないためです。
 - パネルのマテリアルは `Assets/Materials/OscPanel_*.mat`（Unlit/Color）です。
