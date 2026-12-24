@@ -84,14 +84,14 @@ Send to cluster's OSC receive port. All arguments are floats (ints are also acce
 - The neutral pose is the pivot's rotation when it is first found (stored in `$.state`).
 
 ### 3.3 Position (`/plane/pos`)
-- Values are **relative to the home position** (where `PlaneBody` is placed in the scene).
+- Values are **relative to the home position** (`HOME` in `PlaneBody.js`).
 - The world position is computed as follows, then each axis is clamped to `POS_MIN`…`POS_MAX`:
 
   `world position = home + received value × POS_SCALE`
 
 - Out-of-range values stop at the edge, and the monitor shows `CLAMPED`.
-- The room is 10 m × 10 m and 10 m high (X/Z −5…5, Y 0…10).
-- Real flight data covers far more than the room, so lower `POS_SCALE`, for example to `0.01` (100 m → 1 m).
+- The stage is a gymnasium (floor Y −0.7, X −16.2…16.2, Z −6.1…57.8; model enlarged ×1.28 in width and height, ×1.97 in length). The launch point (aircraft home) is the world origin (0, 0, 0) and the launch direction is +Z.
+- Lower `POS_SCALE` for flight data that covers more than the gymnasium.
 - When the operator changes (someone clicks `Cube_OSC_Trigger`), the aircraft returns to the home position.
 
 ### 3.4 Invalid input
@@ -229,9 +229,10 @@ Change these constants at the top of each script.
 ### `PlaneBody.js`
 | Constant | Default | Meaning |
 | --- | --- | --- |
+| `HOME` | `[0, 0, 0]` | Home position (launch point) in world coordinates; keep it equal to the position of `PlaneBody` in the scene |
 | `POS_SCALE` | `1.0` | World meters per received meter |
-| `POS_MIN` | `[-4.5, 0.3, -4.5]` | Lower bound in world coordinates |
-| `POS_MAX` | `[4.5, 9.5, 4.5]` | Upper bound in world coordinates |
+| `POS_MIN` | `[-14.5, -0.7, -4]` | Lower bound in world coordinates |
+| `POS_MAX` | `[14.5, 11.4, 55]` | Upper bound in world coordinates |
 
 ### `OscFlightPlayer.js`
 | Constant | Default | Meaning |
@@ -273,6 +274,8 @@ Open `Assets/Scene/OSC_receive.unity` and run these from **Tools > OSC Flight**.
 | **Setup Monitor In Open Scene** | Creates `OscMonitor` (initial position `(0, 2.1, -4.2)`; kept on re-run). Swaps the scripts on `Cube_OSC_Trigger` / `PlaneBody` / `ControlPanel`, creates `OperatorLabel`, and registers UI references (`oscmon.*`) and World Item References (`PlaneBody`, `ControlPanel`) |
 | **Setup Control Panel In Open Scene** | Rebuilds `ControlPanel` in the same style as the monitor, generates the 70 buttons under `ControlPanelButtons` at the scene root, and registers `btn.*`. Keeps the position; on the first run only, turns the front toward the spawn point (in 90° steps). Deletes old buttons (`Btn_AIL_*` etc.) and their parents (`Aileron` / `Elevator` / `Rudder`). Run again after moving the panel |
 | **Setup Start Button In Open Scene** (optional) | Replaces the look of `Cube_OSC_Trigger` with a pedestal, a green push button (`Cap`) and a front label (`OSC / PUSH TO RECEIVE`), and fits the collider. On the first run only, turns the front toward the spawn point |
+| **Setup Flight Trail In Open Scene** (optional) | Creates `FlightTrail` (a Trail Renderer) under `PlaneBody`, showing the last 5 seconds of the flight path in the world to everyone. Change the length with the Trail Renderer `Time`; edited values are kept on re-run |
+| **Setup Gallery Warp In Open Scene** (optional) | Creates `GalleryWarp`, warp pads on both sides between the ground floor and the window-side gallery (only the player who steps on a pad moves). Delete `GalleryWarp` before re-running to rebuild it |
 
 - Buttons are not children of `ControlPanel` because cluster does not allow an Item inside another Item.
 - Panel materials are `Assets/Materials/OscPanel_*.mat` (Unlit/Color).
@@ -325,5 +328,5 @@ Debug receiver that prints OSC sent from cluster.
 - The display font only has ASCII characters (see §5 for how names are shown).
 - PID gains are sent per axis only after a button for that axis has been pressed once. Set starting values with `PID_DEFAULTS`.
 - Trim / PID values live only in the world instance and reset when it is recreated.
-- Position is clamped to the room (`POS_MIN`…`POS_MAX`). Real flight data needs a smaller `POS_SCALE`.
+- Position is clamped to the room (`POS_MIN`…`POS_MAX`). Flight data larger than the gymnasium needs a smaller `POS_SCALE`.
 - Control surfaces do not move on the aircraft until the pivots (`AileronPivot` etc.) are built into the model. They still appear in the monitor preview.

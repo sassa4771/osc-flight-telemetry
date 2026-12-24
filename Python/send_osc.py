@@ -3,7 +3,8 @@ from pythonosc import udp_client
 import time
 import sys
 
-CSV_FILE = 'flight_data.csv' 
+# 引数で CSV を指定できる (例: python send_osc.py uwb_flight.csv)。省略時は flight_data.csv
+CSV_FILE = sys.argv[1] if len(sys.argv) > 1 else 'flight_data.csv'
 IP = "10.227.81.124"
 # IP = "127.0.0.1"
 PORT = 9000

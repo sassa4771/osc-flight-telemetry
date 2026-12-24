@@ -84,14 +84,14 @@ receive_osc.py  ◀── OSC (UDP) ── OscFlightPlayer.js ◀─ controlValu
 - 中立姿勢は、ピボットを最初に見つけたときの回転です（`$.state` に保存します）。
 
 ### 3.3 位置（`/plane/pos`）
-- 値は**初期位置（シーンに置いた `PlaneBody` の位置）からの相対位置**です。
+- 値は**初期位置（`PlaneBody.js` の `HOME`）からの相対位置**です。
 - ワールド位置は次の式で求め、各軸を `POS_MIN`〜`POS_MAX` の範囲に収めます。
 
   `ワールド位置 = 初期位置 + 受信値 × POS_SCALE`
 
 - 範囲外の値は端で止まり、モニターに `CLAMPED` と表示されます。
-- 部屋は 10 m 四方・高さ 10 m（X/Z −5〜5、Y 0〜10）です。
-- 実機の飛行データは部屋より大きいので、`POS_SCALE` を `0.01`（100 m → 1 m）などに縮めて使います。
+- ステージは体育館です（床は Y −0.7、X −16.2〜16.2、Z −6.1〜57.8。モデルを横・高さ 1.28 倍、前後 1.97 倍に拡大）。発射点（機体の初期位置）がワールドの原点 (0, 0, 0)、発射方向が +Z です。
+- 体育館より広い範囲の飛行データを使うときは、`POS_SCALE` を縮めます。
 - 操縦者が替わったとき（`Cube_OSC_Trigger` がクリックされたとき）、機体は初期位置に戻ります。
 
 ### 3.4 不正な入力の扱い
@@ -229,9 +229,10 @@ receive_osc.py  ◀── OSC (UDP) ── OscFlightPlayer.js ◀─ controlValu
 ### `PlaneBody.js`
 | 定数 | 既定値 | 内容 |
 | --- | --- | --- |
+| `HOME` | `[0, 0, 0]` | 初期位置（発射点）のワールド座標。シーンの `PlaneBody` の位置と同じ値にする |
 | `POS_SCALE` | `1.0` | 受信値 1 m をワールドで何 m にするか |
-| `POS_MIN` | `[-4.5, 0.3, -4.5]` | ワールド座標の下限 |
-| `POS_MAX` | `[4.5, 9.5, 4.5]` | ワールド座標の上限 |
+| `POS_MIN` | `[-14.5, -0.7, -4]` | ワールド座標の下限 |
+| `POS_MAX` | `[14.5, 11.4, 55]` | ワールド座標の上限 |
 
 ### `OscFlightPlayer.js`
 | 定数 | 既定値 | 内容 |
@@ -273,6 +274,8 @@ receive_osc.py  ◀── OSC (UDP) ── OscFlightPlayer.js ◀─ controlValu
 | **Setup Monitor In Open Scene** | `OscMonitor` を生成する（初期位置 `(0, 2.1, -4.2)`。再実行しても位置は維持）。`Cube_OSC_Trigger` / `PlaneBody` / `ControlPanel` のスクリプトを差し替え、`OperatorLabel` を作り、UI 参照（`oscmon.*`）と World Item Reference（`PlaneBody`、`ControlPanel`）を登録する |
 | **Setup Control Panel In Open Scene** | `ControlPanel` をモニターと同じ見た目で作り直し、70 個のボタンをシーン直下の `ControlPanelButtons` に生成して `btn.*` を登録する。位置は維持し、初回だけ表をスポーン地点に向ける（90 度単位）。旧ボタン（`Btn_AIL_*` など）と親（`Aileron` / `Elevator` / `Rudder`）は削除する。パネルを動かしたら再実行する |
 | **Setup Start Button In Open Scene**（任意） | `Cube_OSC_Trigger` の見た目を、台座＋緑の押しボタン（`Cap`）＋前面ラベル（`OSC / PUSH TO RECEIVE`）に置き換え、当たり判定を合わせる。初回だけ前面をスポーン地点に向ける |
+| **Setup Flight Trail In Open Scene**（任意） | `PlaneBody` の子に `FlightTrail`（Trail Renderer）を作り、直近 5 秒の軌跡をワールド内に表示する（全員に見える）。秒数は Trail Renderer の `Time`。再実行しても変えた値は維持 |
+| **Setup Gallery Warp In Open Scene**（任意） | 体育館の窓側の廊下（2 階）と 1 階を行き来するワープ `GalleryWarp` を左右に作る（乗った人だけが移動する）。作り直すときは `GalleryWarp` を削除してから実行する |
 
 - ボタンを `ControlPanel` の子にしないのは、cluster では Item の中に Item を入れられないためです。
 - パネルのマテリアルは `Assets/Materials/OscPanel_*.mat`（Unlit/Color）です。
@@ -325,5 +328,5 @@ cluster から送られる OSC を表示するデバッグ用の受信ツール�
 - 表示フォントは英数字のみです（名前の表示は §5 を参照）。
 - PID は軸ごとに、ボタンを一度押すまで送りません。初期値の設定は `PID_DEFAULTS` で行います。
 - トリム / PID の値はワールドインスタンスの中だけで保持され、ワールドを作り直すと初期値に戻ります。
-- 位置は部屋の範囲（`POS_MIN`〜`POS_MAX`）に収められます。実機データでは `POS_SCALE` の調整が必要です。
+- 位置は部屋の範囲（`POS_MIN`〜`POS_MAX`）に収められます。体育館より広い範囲のデータでは `POS_SCALE` の調整が必要です。
 - 舵面はピボット（`AileronPivot` など）を実装するまで機体に反映されません（モニターのプレビューには出ます）。

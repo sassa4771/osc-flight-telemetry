@@ -13,8 +13,8 @@
 // プレイヤーから届く update* / resetPosition は、最後に claimOperator を送った
 // プレイヤー (= Cube_OSC_Trigger を最後にクリックした人) のものだけを反映する。
 //
-// 位置: ワールド座標 = 初期位置 (シーンに置いた位置) + 受信値 * POS_SCALE を
-// POS_MIN..POS_MAX (部屋の内側) に収めて setPosition する。
+// 位置: ワールド座標 = 発射点 HOME + 受信値 * POS_SCALE を
+// POS_MIN..POS_MAX (体育館の内側) に収めて setPosition する。
 // 操縦者には claimOperator の返事として "planeConfig" を送り、モニターが同じ計算で表示できるようにする。
 //
 // 舵面: PlaneBody の子孫に下記の名前のピボット (ヒンジ位置に原点を置いた空オブジェクト) を
@@ -23,9 +23,10 @@
 // =====================================================================
 
 // ---------------- 位置の設定 ----------------
-const POS_SCALE = 1.0;               // 受信値 1 m をワールドで何 m にするか (実機データなら 0.01 などに縮める)
-const POS_MIN = [-4.5, 0.3, -4.5];   // ワールド座標の下限 (部屋は X/Z -5..5, Y 0..10)
-const POS_MAX = [4.5, 9.5, 4.5];     // ワールド座標の上限
+const HOME = [0, 0, 0];              // 発射点 (ワールド座標)。シーンの PlaneBody の位置と同じ値にする
+const POS_SCALE = 1.0;               // 受信値 1 m をワールドで何 m にするか
+const POS_MIN = [-14.5, -0.7, -4];   // ワールド座標の下限 (発射点が原点、床は Y -0.7, X -16.2..16.2, Z -6.1..57.8、ステージは Z -4.4 まで)
+const POS_MAX = [14.5, 11.4, 55];    // ワールド座標の上限
 
 const SURFACE_NODES = {
   ail: "AileronPivot",
@@ -81,14 +82,10 @@ function applySurfaces(arg) {
   }
 }
 
-// 初期位置 (最初に見たときの位置)。位置の原点になる
+// 発射点。位置の原点になる。
+// $.state に覚えさせると、ルームが続いている間は古い位置が残ることがあるので、定数を使う
 function homePosition() {
-  let home = $.state.home;
-  if (!home) {
-    home = $.getPosition();
-    $.state.home = home;
-  }
-  return home;
+  return new Vector3(HOME[0], HOME[1], HOME[2]);
 }
 
 function applyPosition(arg) {
@@ -105,7 +102,7 @@ function applyPosition(arg) {
 }
 
 $.onStart(() => {
-  homePosition();
+  $.setPosition(homePosition());
 });
 
 // 送り主が今の操縦者か (アイテムからのメッセージは常に受け付ける)
