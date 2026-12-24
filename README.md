@@ -15,15 +15,135 @@ Python スクリプトでテレメトリを送信し、`Unity/osc-flight-telemet
   ```
 - Unity で受信する場合は `Unity/osc-flight-telemetry` を Unity 6000.2.6f2 で開いてください（詳細は同ディレクトリ内の README を参照）。
 
+## 送信仕様（クイックリファレンス）
+cluster の機体を外部から動かすときに送る値のまとめです。
+
+### 送信先
+| 項目 | 値 |
+| --- | --- |
+| プロトコル | OSC（UDP） |
+| 宛先 IP | **操縦者が cluster を動かしている PC** の IP（同じ PC なら `127.0.0.1`） |
+| ポート | `9000` |
+| 送信レート | 20〜50 Hz（機体への反映は最大 20 Hz） |
+
+機体に反映されるのは、`Cube_OSC_Trigger` を最後にクリックした人（操縦者）の PC に届いた OSC だけです。
+
+### 送る値
+| アドレス | 引数（float） | 単位 | 必要なとき |
+| --- | --- | --- | --- |
+| `/plane/pos` | `x, y, z` | m | 機体を移動させる |
+| `/plane/data` | `roll, pitch, yaw, sv1, sv3` | deg | 機体の向きを変える（`sv1`, `sv3` はモニター表示だけ） |
+| `/plane/aileron/quat`、`/plane/elevator/quat`、`/plane/rudder/quat` | `x, y, z, w` | – | 舵面を動かす（任意） |
+
+- 位置と姿勢は別々のメッセージです。**`/plane/data` だけでは機体は移動しません。**
+- 引数は、1 つのメッセージに表の順番で並べます。
+
+### 位置 `/plane/pos`
+**発射点（機体の初期位置）からの相対位置**です。実際の 1 m をそのまま `1.0` として送ります。
+
+| 引数 | 正の向き | 動ける範囲（送る値） |
+| --- | --- | --- |
+| `x` | 右 | −14.5〜14.5 |
+| `y` | 上 | −0.7（床）〜11.4 |
+| `z` | 前（発射方向） | −4〜55 |
+
+- 例：発射点 = `0, 0, 0`、前へ 10 m = `0, 0, 10`、右へ 3 m・上へ 1 m = `3, 1, 0`
+- 範囲外の値は端で止まり、モニターに `CLAMPED` と表示されます。
+- 範囲は、機体の初期位置がワールドの (0, 0, 0) で、`POS_SCALE = 1.0` のときの値です。
+
+### 姿勢 `/plane/data`
+すべて 0 のとき、機体は水平で、機首が前（+Z）を向きます。
+
+| 引数 | 正の向き |
+| --- | --- |
+| `roll` | 左の翼が下がる |
+| `pitch` | 機首が下がる |
+| `yaw` | 機首が右を向く（90 で右向き） |
+
+機体のログが「右の翼が下がる = 正」「機首上げ = 正」の場合は、`roll` と `pitch` の符号を反転して送ってください。
+
+座標系が「x 前・y 左・z 上」のデータは、次のように変換します。
+
+```
+pos_x = -(y - y0)
+pos_y =   z - z0
+pos_z =   x - x0        # (x0, y0, z0) は発射点
+```
+
+### Python サンプル
+発射点で 2 秒待ち、5 秒かけて 20 m 前へ飛んで床に着く例です。`pip install python-osc` が必要です。
+
+```python
+import math
+import time
+
+from pythonosc.udp_client import SimpleUDPClient
+
+IP = "127.0.0.1"   # 操縦者が cluster を動かしている PC の IP
+PORT = 9000
+HZ = 50
+
+client = SimpleUDPClient(IP, PORT)
+
+
+def send(x, y, z, roll=0.0, pitch=0.0, yaw=0.0, sv1=90.0, sv3=90.0):
+    """位置 (m, 発射点からの相対) と姿勢 (deg) を送る。"""
+    client.send_message("/plane/pos", [float(x), float(y), float(z)])
+    client.send_message("/plane/data", [float(v) for v in (roll, pitch, yaw, sv1, sv3)])
+
+
+# 発射点で 2 秒待つ
+for _ in range(2 * HZ):
+    send(0, 0, 0)
+    time.sleep(1 / HZ)
+
+# 5 秒で前へ 20 m。途中で約 1.3 m 上がり、最後は床 (y = -0.7) に着く
+DURATION = 5.0
+start = time.perf_counter()
+while True:
+    s = min((time.perf_counter() - start) / DURATION, 1.0)   # 0 → 1
+    y = 1.6 * math.sin(math.pi * s) - 0.7 * s
+    slope = (1.6 * math.pi * math.cos(math.pi * s) - 0.7) / 20.0
+    pitch = -math.degrees(math.atan(slope))                  # 上昇中は負 (機首上げ)
+    send(0, y, 20 * s, pitch=pitch)
+    if s >= 1.0:
+        break
+    time.sleep(1 / HZ)
+```
+
+用意してあるスクリプト（`Python/`）
+- `send_position_test.py`：決まった位置を 1 点ずつ送る確認用（例：`python send_position_test.py --ip 10.0.0.5 --point 0 0 10`）
+- `send_osc.py`：CSV を再生する。位置も送るには、CSV に `pos_x`, `pos_y`, `pos_z` 列が必要です（付属の `flight_data.csv` には無いので、姿勢だけが送られます）。
+
+### 動かないとき
+1. `OSC OPERATOR` の表示が、送信先の PC の人になっているか（違えば、その人がボタンを押す）
+2. モニターのヘッダーが `OSC RX ON` か（OFF なら cluster の「設定 > その他 > OSC受信の有効化」）
+3. モニターの `POSITION` が `LIVE` か（`WAITING` なら `/plane/pos` が届いていない）
+4. `LIVE` なのに位置がずれるときは、`POSITION` の `home` が `(0.00, 0.00, 0.00)` か（違えば古い版のワールドなので、アップロードし直し、全員が退出してから入り直す）
+
 ## CSV フォーマット
 `Python/flight_data.csv` のようなテーブルを想定しています。列名は大小文字や前後空白を無視して扱われます。
 - 必須列: `roll`, `pitch`, `yaw`, `sv1`, `sv3`
+- 任意の列: `pos_x`, `pos_y`, `pos_z`（3 列そろっていれば `/plane/pos` も送信）
 - 数値以外や欠損は送信前に除外されます。
+
+## UWB の記録（TAB5）を送る
+TAB5 の記録を、位置つきの CSV に変換してから送ります（変換には `numpy` と `scipy` が必要）。
+```bash
+cd Python
+python uwb_to_csv.py 20261224_095625_tab5.csv -o uwb_20261224_095625.csv
+python send_osc.py uwb_20261224_095625.csv
+```
+- 使うのは `$POS` 行のアンカー 4 台との距離と、`DAT` 行（20 列）の姿勢・サーボです。力覚センサーの `DAT` 行（4 列）は無視します。
+- `$POS` の x, y は使いません。アンカーが 4 m 四方に置いてある設定のまま計算された値だからです。代わりに、アンカーの配置と軌跡を距離だけから推定します。
+- 高さは UWB では測れないので推定値です。最初の接地までは加速度と姿勢から求め、その後は床、拾われた後は発射の高さと仮定します。
+- 左右が逆に見えるときは `--mirror` を付けてください。
+- UWB と Unity の座標の関係、補正の内容、アンカーの設定値は [docs/ja/uwb-data.md](docs/ja/uwb-data.md) にまとめています。
 
 ## 送信スクリプトの設定
 `Python/send_osc.py` 先頭の定数を環境に合わせて変更してください。
 ```
-CSV_FILE = 'flight_data.csv'   # 読み込む CSV
+CSV_FILE = 'flight_data.csv'   # 読み込む CSV（引数があればそちらを優先）
 IP = "10.227.81.102"           # 送信先ホスト
 PORT = 9000                    # 送信先ポート
 FPS = 50                       # 送信レート（回/秒）
@@ -63,11 +183,14 @@ FPS = 50                       # 送信レート（回/秒）
 - 送信側と cluster 側のアドレスは同じ並びです（cluster の `ControlPanel` は `TX_SEND_QUATS = true` のとき、トリム角を同じ形式で送ります）。
 
 ### 機体の位置（`/plane/pos`）
-- 値は**初期位置（シーンに置いた `PlaneBody` の位置）からの相対位置**で、単位は m、座標系は Unity と同じ（X=右 / Y=上 / Z=前）です。
+- 値は**初期位置（`PlaneBody.js` の `HOME`、既定 (0, 0, 0)）からの相対位置**で、単位は m、座標系は Unity と同じ（X=右 / Y=上 / Z=前）です。
 - cluster 側では次の式で `PlaneBody` を動かします（全員に同期）。設定は `PlaneBody.js` 先頭の定数です。
   - ワールド位置 = 初期位置 + 受信値 × `POS_SCALE`（既定 1.0）
-  - `POS_MIN` / `POS_MAX`（既定 X/Z ±4.5 m、Y 0.3〜9.5 m）の範囲に収めます。部屋は 10 m 四方・高さ 10 m です。範囲外の値は端で止まり、モニターに `CLAMPED` と表示されます。
-- 実機の飛行データは部屋より大きいので、`POS_SCALE` を `0.01`（100 m → 1 m）などに縮めてください。
+  - `POS_MIN` / `POS_MAX`（既定 X ±14.5 m、Y −0.7〜11.4 m、Z −4〜55 m）の範囲に収めます。範囲外の値は端で止まり、モニターに `CLAMPED` と表示されます。
+- ステージは体育館です。**発射点（機体の初期位置）がワールドの原点 (0, 0, 0)、発射方向が +Z** で、床は Y = −0.7 です。
+- 体育館モデルは横・高さ 1.28 倍、前後 1.97 倍に拡大しています（床 約 32 × 64 m）。機体の移動は 1 m = 1 m のままなので、床のラインを距離の目安には使えません。
+- GliderTrajectory_Analysis が書き出す軌跡（`results/cluster/nose_plusZ/`）は、`POS_SCALE = 1.0` のまま（1 m = 1 m で）送れます。機体モデルの機首は +Z なので、`nose_minusZ/` は使いません。
+- 体育館より広い範囲の飛行データを使うときだけ、`POS_SCALE` を縮めてください。
 - `Cube_OSC_Trigger` をクリックしたとき（操縦者が替わったとき）、機体は初期位置に戻ります。
 - `send_osc.py` は、CSV に `pos_x`, `pos_y`, `pos_z` 列があれば `/plane/pos` も送ります。列が無ければ従来どおり `/plane/data` だけです。
 
@@ -107,7 +230,12 @@ FPS = 50                       # 送信レート（回/秒）
    - `Cube_OSC_Trigger` の見た目を、台座＋緑に光る押しボタン＋前面ラベル（`OSC / PUSH TO RECEIVE`）に置き換えます。当たり判定もボタンの大きさに合わせます。
    - 初回だけ、ボタンの前面をスポーン地点（原点）に向けます。再実行しても向きと位置は維持されます。
    - クリックすると押しボタン（子の `Cap`）が沈んで戻ります（`OscTrigger.js` が動かし、全員に同期）。
-4. シーンを保存してアップロード
+4. メニュー **Tools > OSC Flight > Setup Gym Stage In Open Scene** を実行（`OSC_receive.unity` には適用済み）
+   - 体育館（`Assets/gym/3d_Gym.fbx`）を、GliderFlightSharing_VRExperiment の実験シーンと同じ発射点との位置関係・明るさで置きます。
+   - 初回だけ、機体・スポーン地点・パネル・大型スクリーンを体育館に合わせて動かします。再実行しても位置は維持されます。
+   - 発射点に簡易的な発射台（`Launcher`、幅 0.75 × 高さ 0.61 × 長さ 1.4 m、当たり判定なし）を作ります。
+   - 元の部屋（`Room` / `Stairs` / `Point Light` / `Light Probe Group` / `Reflection Probe`）は削除せず、非アクティブ + `EditorOnly` にします。
+5. シーンを保存してアップロード
 
 ### OSC モニターの見方
 - cluster で `Cube_OSC_Trigger` をクリックすると、PlayerScript が起動してモニターの更新が始まります。

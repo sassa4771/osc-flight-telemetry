@@ -358,7 +358,7 @@ function forward() {
 
 // ---------------- 位置 (PlaneBody と同じ計算) ----------------
 // PlaneBody から planeConfig が届くまでは PlaneBody.js の既定値を仮に使う
-const planeConfig = { received: false, home: [0, 1.5, 0], scale: 1, min: [-4.5, 0.3, -4.5], max: [4.5, 9.5, 4.5] };
+const planeConfig = { received: false, home: [0, 0, 0], scale: 1, min: [-14.5, -0.7, -4], max: [14.5, 11.4, 55] };
 
 function isVec3(v) {
   return Array.isArray(v) && v.length >= 3 && isNum(v[0]) && isNum(v[1]) && isNum(v[2]);
@@ -373,7 +373,7 @@ function receivePlaneConfig(arg) {
   planeConfig.received = true;
   trackDirty = true;
   if (track) drawTrackStatic();
-  pushLog(`plane config: home (${planeConfig.home.map((v) => v.toFixed(2)).join(", ")}) scale x${planeConfig.scale}`);
+  pushLog(`plane config: home (${planeConfig.home.map((v) => v.toFixed(2)).join(", ")}) scale x${planeConfig.scale} y ${planeConfig.min[1]}..${planeConfig.max[1]}`);
 }
 
 // 受信値 (m) -> PlaneBody のワールド座標。clamped = 部屋の範囲で切り詰めたか
@@ -826,7 +826,7 @@ function drawTrackStatic() {
   const corners = [[mn[0], mn[2]], [mx[0], mn[2]], [mx[0], mx[2]], [mn[0], mx[2]], [mn[0], mn[2]]];
   t.room.setPoints(corners.map((c) => trackMap(c[0], c[1], new Vector3(0, 0, 0))));
   const hm = planeConfig.home;
-  const k = 0.2; // 十字の大きさ (ワールド m)
+  const k = 0.009 / t.s; // 十字の大きさ (ワールド m)。部屋の広さによらず図の上で 9 mm
   t.homeX.setPoints([trackMap(hm[0] - k, hm[2], new Vector3(0, 0, 0)), trackMap(hm[0] + k, hm[2], new Vector3(0, 0, 0))]);
   t.homeZ.setPoints([trackMap(hm[0], hm[2] - k, new Vector3(0, 0, 0)), trackMap(hm[0], hm[2] + k, new Vector3(0, 0, 0))]);
 }
@@ -865,7 +865,7 @@ function drawTrack(changed) {
   const yaw = att.lastTime >= 0 ? att.plotValues[2] / R2D : 0;
   const fx = Math.sin(yaw), fz = Math.cos(yaw); // 前
   const rx = fz, rz = -fx;                      // 右
-  const L = 0.35;                               // ワールド m
+  const L = 0.016 / t.s;                        // ワールド m (図の上で 16 mm)
   const m = t.markerPts;
   trackMap(cur[0] + fx * L, cur[1] + fz * L, m[0]);
   trackMap(cur[0] - fx * L * 0.6 + rx * L * 0.5, cur[1] - fz * L * 0.6 + rz * L * 0.5, m[1]);
